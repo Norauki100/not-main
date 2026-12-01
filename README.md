@@ -12,10 +12,6 @@
 
 https://norauki100.github.io/not-main/train-hakunan
 
-**クラシック版** (通常版が重かった人向け)
-
-https://norauki100.github.io/not-main/train-stop-classic
-
 
 
 **スマホ帝国を作ろう！**
@@ -42,19 +38,21 @@ https://norauki100.github.io/not-main/point-create
 
 
 
-**謎の運転ゲー**
-
-https://norauki100.github.io/not-main/AnythingDrive
-
-
-
 **～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～**
 
 
 
 
 
+**鉄道運転するだけのゲーム（軽量版）**
 
+https://norauki100.github.io/not-main/train-stop-classic
+
+
+
+**謎の運転ゲー**
+
+https://norauki100.github.io/not-main/AnythingDrive
 
 
 
