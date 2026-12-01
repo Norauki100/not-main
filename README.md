@@ -32,24 +32,27 @@ https://norauki100.github.io/main/Alca-OS
 
 
 
-<<<<<<< HEAD
 **～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～**
 
 
 
-**～ポイントシリーズ（名前つけるのめんどくさかった）～～～～**
+**・ポイントシリーズ（名前つけるのめんどくさかった）**
 
 
 
-=======
->>>>>>> parent of 8f8f374 (Update README.md)
 **glbファイル・3Dモデルを簡易的に作るサイト**
 
 https://norauki100.github.io/not-main/point-create
 
 
 
-**～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～**
+作曲するサイト
+
+https://norauki100.github.io/not-main/point-sequencer
+
+
+
+
 
 
 
@@ -58,12 +61,6 @@ https://norauki100.github.io/not-main/point-create
 **鉄道運転するだけのゲーム（軽量版）**
 
 https://norauki100.github.io/not-main/train-stop-classic
-
-
-
-**謎の運転ゲー**
-
-https://norauki100.github.io/not-main/AnythingDrive
 
 
 
