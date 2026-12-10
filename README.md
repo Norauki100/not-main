@@ -28,6 +28,8 @@ https://norauki100.github.io/not-main/ctrl-sim.html
 
 **新作のOS！！アルカOS、あるかい？（激寒）**
 
+**(縦長で使うものではないのでスマホでも横にしてあげてください)**
+
 https://norauki100.github.io/main/Alca-OS
 
 
