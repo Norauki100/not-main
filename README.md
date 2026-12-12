@@ -38,28 +38,6 @@ https://norauki100.github.io/main/Alca-OS
 
 
 
-**・ポイントシリーズ（名前つけるのめんどくさかった）**
-
-
-
-**glbファイル・3Dモデルを簡易的に作るサイト**
-
-https://norauki100.github.io/not-main/point-create
-
-
-
-作曲するサイト
-
-https://norauki100.github.io/not-main/point-sequencer
-
-
-
-
-
-
-
-
-
 **鉄道運転するだけのゲーム（軽量版）**
 
 https://norauki100.github.io/not-main/train-stop-classic
@@ -108,9 +86,13 @@ H1000系 - Claudeが一から作ったもの モーター音と展望席以外�
 
 H1200系 - 俺が全部Claudeに指示して作ったもの（遊ぶならおすすめ）
 
+H1250系 -  H1200系の2両版
+
 N10系 - 俺が工作で作った車両を3D化させたもの 特急専用車
 
 s13n系 -  夜行特急専用車、N10系ベース
+
+1430系 - 牽引とか架線・レールのチェックする車両みたいな
 
 
 
