@@ -79,6 +79,10 @@
   .tool-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   .tool-btn.danger { color: #e0524a; }
   .tool-btn.danger:hover { border-color: #e0524a; }
+  #create-panel.is2d .only3d { display: none; }
+  #create-panel:not(.is2d) .only2d { display: none; }
+  .hint-box { background: var(--accent-weak); border-radius: 8px; padding: 10px; font-size: 12px; line-height: 1.7; color: var(--text); }
+  #overlay2d { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
   #create-hint { background: var(--accent-weak); border-radius: 8px; padding: 10px; font-size: 12px; line-height: 1.7; color: var(--text); }
   .check { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0; cursor: pointer; color: var(--text); }
   .check input { width: 16px; height: 16px; }
@@ -233,7 +237,7 @@
   <div id="topbar">
     <div id="topbar-left">
       <span id="app-title">Point Create</span>
-      <span id="app-ver">v0.1.0</span>
+      <span id="app-ver">v0.1.1</span>
       <span id="file-name"></span>
     </div>
     <div id="mode-switch">
@@ -262,6 +266,27 @@
   <div id="main">
     <div id="create-panel" hidden>
       <div>
+        <h2>2D平面モード</h2>
+        <div class="tool-row">
+          <button class="tool-btn" data-view2d="front">正面</button>
+          <button class="tool-btn" data-view2d="top">真上</button>
+          <button class="tool-btn" data-view2d="side">横</button>
+        </div>
+        <button class="tool-btn active" data-view2d="3d" style="width:100%;margin-top:6px">3Dに戻る</button>
+      </div>
+
+      <div class="only2d">
+        <div class="hint-box">
+          選んだブロックの点と線が出ます。<br>
+          ・点をドラッグ：上下左右に動かす（奥行きはそのまま）<br>
+          ・線をドラッグ：その場で曲げる<br>
+          ・曲げた線をクリック：両端に取っ手が出て、曲がり具合を直せる<br>
+          ・何もない所をドラッグ／右ドラッグ：画面を動かす<br>
+          ・ホイール：ズーム
+        </div>
+        <button class="tool-btn" id="straighten-btn" style="width:100%;margin-top:8px">選んだ線をまっすぐに戻す</button>
+      </div>
+      <div>
         <h2>形を追加</h2>
         <div class="tool-row">
           <button class="tool-btn" data-add="box">立方体</button>
@@ -270,7 +295,7 @@
         </div>
       </div>
 
-      <div>
+      <div class="only3d">
         <h2>何を動かす？</h2>
         <div class="tool-row">
           <button class="tool-btn active" id="edit-object">物体ごと</button>
@@ -278,7 +303,7 @@
         </div>
       </div>
 
-      <div>
+      <div class="only3d">
         <h2>ブロックの位置・大きさ・回転</h2>
         <div class="tool-row">
           <button class="tool-btn" data-gizmo="translate">移動</button>
@@ -287,7 +312,7 @@
         </div>
       </div>
 
-      <div>
+      <div class="only3d">
         <h2>頂点を作る</h2>
         <div class="tool-row">
           <button class="tool-btn" id="edit-add">頂点を作る</button>
@@ -295,7 +320,7 @@
         </div>
       </div>
 
-      <div id="create-hint"></div>
+      <div id="create-hint" class="only3d"></div>
 
       <div>
         <h2>移動と吸着</h2>
@@ -336,6 +361,7 @@
 
     <div id="viewport">
       <div id="canvas-mount"></div>
+      <svg id="overlay2d" style="display:none"></svg>
       <div id="coord" hidden></div>
       <div id="move-label" hidden><input id="move-input" type="number" min="0" step="0.1" title="動いた距離（数字を入れてEnterでその距離に動かす）"></div>
 
@@ -608,6 +634,13 @@ function initScene() {
 
 function animate() {
   requestAnimationFrame(animate);
+  if (appMode === 'create' && view2D) {
+    update2DCamera();
+    updateMoveVisual();
+    draw2D();
+    renderer.render(scene, orthoCam);
+    return;
+  }
   controls.update();
   updateMoveVisual();
   renderer.render(scene, camera);
@@ -618,6 +651,14 @@ function buildGrid() {
   const T = THEMES[theme];
   if (appMode === 'view') {
     grid = new THREE.GridHelper(10, 20, T.grid1, T.grid2);
+  } else if (view2D) {
+    let div = Math.round(40 / stepSize());
+    if (div > 400) div = 40;
+    grid = new THREE.GridHelper(40, div, T.grid1, T.grid2);
+    if (view2D === 'front') grid.rotation.x = Math.PI / 2;
+    if (view2D === 'side') grid.rotation.z = Math.PI / 2;
+    grid.material.depthTest = false;
+    grid.renderOrder = -1;
   } else {
     let div = Math.round(20 / stepSize());
     if (div > 400) div = 20;
@@ -663,6 +704,7 @@ themeLightBtn.addEventListener('click', () => applyTheme('light'));
 
 function setAppMode(m) {
   if (m === appMode) return;
+  if (view2D) set2DView(null);
   camStates[appMode] = { pos: camera.position.clone(), target: controls.target.clone() };
   appMode = m;
   camera.position.copy(camStates[m].pos);
@@ -868,6 +910,7 @@ function showSnapDots(exMesh, exIndex) {
     const pos = m.userData.geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       if (m === exMesh && (exIndex === undefined || exIndex === i)) continue;
+      if (m.userData.hidden.has(i)) continue;
       v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
       arr.push(v.x, v.y, v.z);
     }
@@ -921,7 +964,7 @@ function updateMoveVisual() {
     o.visible = true;
   }
   const r = canvas.getBoundingClientRect();
-  const v = b.clone().project(camera);
+  const v = b.clone().project(curCam());
   if (v.z < -1 || v.z > 1) { moveLabel.hidden = true; return; }
   moveLabel.hidden = false;
   moveLabel.style.left = ((v.x + 1) / 2 * r.width) + 'px';
@@ -1025,15 +1068,20 @@ function computeEdges(g) {
 }
 
 function refreshEdgeVisuals(m) {
-  const pos = m.userData.geo.attributes.position;
-  const list = computeEdges(m.userData.geo);
+  const geo = m.userData.geo;
+  const pos = geo.attributes.position;
+  const hidden = m.userData.hidden;
+  const all = computeEdges(geo);
+  const list = all.filter(([a, b]) => !hidden.has(a) && !hidden.has(b));
   m.userData.edgeList = list;
-  const lp = new Float32Array(list.length * 6);
+  const lp = new Float32Array(all.length * 6);
+  all.forEach(([a, b], i) => {
+    lp.set([pos.getX(a), pos.getY(a), pos.getZ(a), pos.getX(b), pos.getY(b), pos.getZ(b)], i * 6);
+  });
   const mp = new Float32Array(list.length * 3);
   list.forEach(([a, b], i) => {
     const ax = pos.getX(a), ay = pos.getY(a), az = pos.getZ(a);
     const bx = pos.getX(b), by = pos.getY(b), bz = pos.getZ(b);
-    lp.set([ax, ay, az, bx, by, bz], i * 6);
     mp.set([(ax + bx) / 2, (ay + by) / 2, (az + bz) / 2], i * 3);
   });
   const lg = new THREE.BufferGeometry();
@@ -1044,6 +1092,14 @@ function refreshEdgeVisuals(m) {
   m.userData.lines.geometry = lg;
   m.userData.mids.geometry.dispose();
   m.userData.mids.geometry = mg;
+  const vis = [];
+  for (let i = 0; i < pos.count; i++) if (!hidden.has(i)) vis.push(i);
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', pos);
+  pg.setIndex(vis);
+  const pts = m.userData.pts;
+  if (pts.geometry !== geo) pts.geometry.dispose();
+  pts.geometry = pg;
   rebuildRender(m);
 }
 
@@ -1093,7 +1149,7 @@ function addShape(type) {
   const mids = new THREE.Points(new THREE.BufferGeometry(), midMat);
   mids.renderOrder = 9; mids.raycast = () => {}; mids.visible = false;
   mesh.add(mids);
-  mesh.userData = { geo: g, lines, pts, mids, edgeList: [] };
+  mesh.userData = { geo: g, lines, pts, mids, edgeList: [], curves: [], hidden: new Set() };
   refreshEdgeVisuals(mesh);
 
   const n = objects.length;
@@ -1114,13 +1170,13 @@ function select(m) {
 }
 function refreshHandles() {
   for (const o of objects) {
-    const on = (editMode === 'vertex' || editMode === 'add' || editMode === 'addEdge') && o === selected;
+    const on = !view2D && (editMode === 'vertex' || editMode === 'add' || editMode === 'addEdge') && o === selected;
     o.userData.pts.visible = on;
     o.userData.mids.visible = on;
   }
   hoverMarker.visible = false;
   if (tc) {
-    if (editMode === 'gizmo' && selected) { tc.setMode(gizmoMode); tc.attach(selected); }
+    if (!view2D && editMode === 'gizmo' && selected) { tc.setMode(gizmoMode); tc.attach(selected); }
     else tc.detach();
   }
 }
@@ -1173,10 +1229,10 @@ function pointer(e) {
   return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
 }
 function setRay(p) {
-  raycaster.setFromCamera(new THREE.Vector2(p.x / p.w * 2 - 1, -(p.y / p.h) * 2 + 1), camera);
+  raycaster.setFromCamera(new THREE.Vector2(p.x / p.w * 2 - 1, -(p.y / p.h) * 2 + 1), curCam());
 }
 function toScreen(v, p) {
-  tmpV.copy(v).project(camera);
+  tmpV.copy(v).project(curCam());
   return { x: (tmpV.x + 1) / 2 * p.w, y: (1 - tmpV.y) / 2 * p.h, z: tmpV.z };
 }
 function nearestVertex(meshes, p, maxPx, exclude) {
@@ -1187,6 +1243,7 @@ function nearestVertex(meshes, p, maxPx, exclude) {
     const pos = m.userData.geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       if (exclude && exclude(m, i)) continue;
+      if (m.userData.hidden.has(i)) continue;
       v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
       const s = toScreen(v, p);
       if (s.z < -1 || s.z > 1) continue;
@@ -1282,6 +1339,7 @@ function addVertexOnFace(m, hit) {
   return n;
 }
 function updateGeometry(m) {
+  recomputeCurves(m);
   const g = m.userData.geo;
   g.attributes.position.needsUpdate = true;
   g.computeVertexNormals();
@@ -1335,8 +1393,11 @@ function edgeT(hit, t) {
 }
 
 function setupCreateInput() {
+  setup2D();
   canvas.addEventListener('pointerdown', (e) => {
-    if (appMode !== 'create' || e.button !== 0) return;
+    if (appMode !== 'create') return;
+    if (view2D) { down2D(e, pointer(e)); return; }
+    if (e.button !== 0) return;
     const p = pointer(e);
     downPos = p;
 
@@ -1413,6 +1474,7 @@ function setupCreateInput() {
   window.addEventListener('pointermove', (e) => {
     if (appMode !== 'create') return;
     const p = pointer(e);
+    if (view2D) { move2D(e, p); return; }
 
     if (!drag) {
       if (e.target !== canvas) return;
@@ -1494,6 +1556,7 @@ function setupCreateInput() {
           m.updateMatrixWorld();
           const pos = m.userData.geo.attributes.position;
           for (let i = 0; i < pos.count; i++) {
+            if (m.userData.hidden.has(i)) continue;
             const w = v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).clone();
             const s = toScreen(w, p);
             if (s.z >= -1 && s.z <= 1) others.push({ w, s });
@@ -1502,6 +1565,7 @@ function setupCreateInput() {
         let best = null, bd = 15;
         const pos = obj.userData.geo.attributes.position;
         for (let i = 0; i < pos.count && others.length; i++) {
+          if (obj.userData.hidden.has(i)) continue;
           const own = v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld).clone();
           const s = toScreen(own, p);
           for (const o of others) {
@@ -1527,6 +1591,7 @@ function setupCreateInput() {
 
   window.addEventListener('pointerup', (e) => {
     if (appMode !== 'create') return;
+    if (view2D) { up2D(e); return; }
     if (!drag && downPos && e.target === canvas) {
       const p = pointer(e);
       if (Math.hypot(p.x - downPos.x, p.y - downPos.y) < 4) select(null);
@@ -1623,11 +1688,447 @@ document.getElementById('export-btn').addEventListener('click', () => {
   }, { binary: true });
 });
 
+let view2D = null;
+const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 2000);
+const plane2D = { target: new THREE.Vector3(0, 1, 0), size: 8 };
+const VIEW2D = {
+  front: { dir: new THREE.Vector3(0, 0, 1), up: new THREE.Vector3(0, 1, 0) },
+  top:   { dir: new THREE.Vector3(0, 1, 0), up: new THREE.Vector3(0, 0, -1) },
+  side:  { dir: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) }
+};
+const CURVE_SEGMENTS = 16;
+const overlay2d = document.getElementById('overlay2d');
+let active2D = null;
+let drag2D = null;
+
+function curCam() { return view2D ? orthoCam : camera; }
+function viewAxes() {
+  const v = VIEW2D[view2D];
+  return { dir: v.dir, up: v.up, right: new THREE.Vector3().crossVectors(v.up, v.dir) };
+}
+
+function set2DView(v) {
+  if (v === view2D) return;
+  if (v && !view2D) plane2D.target.copy(controls.target);
+  view2D = v;
+  controls.suspended = !!v;
+  drag = null;
+  drag2D = null;
+  active2D = null;
+  createPanel.classList.toggle('is2d', !!v);
+  document.querySelectorAll('[data-view2d]').forEach((b) => b.classList.toggle('active', b.dataset.view2d === (v || '3d')));
+  overlay2d.innerHTML = '';
+  overlay2d.style.display = v ? '' : 'none';
+  clearMoveInfo();
+  snapDots.visible = false;
+  hoverMarker.visible = false;
+  snapMarker.visible = false;
+  canvas.style.cursor = '';
+  refreshHandles();
+  buildGrid();
+}
+
+function update2DCamera() {
+  const r = canvas.getBoundingClientRect();
+  const aspect = (r.width / r.height) || 1;
+  const { dir, up } = VIEW2D[view2D];
+  const h = plane2D.size / 2, w = h * aspect;
+  orthoCam.left = -w; orthoCam.right = w; orthoCam.top = h; orthoCam.bottom = -h;
+  orthoCam.updateProjectionMatrix();
+  orthoCam.position.copy(plane2D.target).addScaledVector(dir, 500);
+  orthoCam.up.copy(up);
+  orthoCam.lookAt(plane2D.target);
+  orthoCam.updateMatrixWorld();
+}
+
+function deltaWorld2D(p0, p) {
+  const { right, up } = viewAxes();
+  const wpp = plane2D.size / p.h;
+  return new THREE.Vector3()
+    .addScaledVector(right, (p.x - p0.x) * wpp)
+    .addScaledVector(up, -(p.y - p0.y) * wpp);
+}
+function localDelta(m, dw) {
+  m.updateMatrixWorld();
+  const o = m.position.clone();
+  return m.worldToLocal(o.clone().add(dw)).sub(m.worldToLocal(o.clone()));
+}
+
+function build2D(m) {
+  const { right, up } = viewAxes();
+  m.updateMatrixWorld();
+  const pos = m.userData.geo.attributes.position;
+  const hidden = m.userData.hidden;
+  const groups = new Map();
+  const keyOf = [];
+  const w = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    if (hidden.has(i)) continue;
+    w.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+    const key = Math.round(w.dot(right) * 1000) + '_' + Math.round(w.dot(up) * 1000);
+    let g = groups.get(key);
+    if (!g) { g = { key, world: w.clone(), idx: [] }; groups.set(key, g); }
+    g.idx.push(i);
+    keyOf[i] = key;
+  }
+  const edges = new Map();
+  for (const [a, b] of m.userData.edgeList) {
+    const ka = keyOf[a], kb = keyOf[b];
+    if (ka === undefined || kb === undefined || ka === kb) continue;
+    const [k1, k2] = ka < kb ? [ka, kb] : [kb, ka];
+    const k = k1 + '|' + k2;
+    let e = edges.get(k);
+    if (!e) { e = { ga: groups.get(k1), gb: groups.get(k2), list: [] }; edges.set(k, e); }
+    e.list.push([a, b]);
+  }
+  return { groups: [...groups.values()], edges: [...edges.values()], keyOf };
+}
+
+function subdivideEdge(m, a, b, k) {
+  const old = m.userData.geo;
+  const pos = old.attributes.position;
+  const idx = old.index;
+  const n = pos.count;
+  const np = new Float32Array((n + k) * 3);
+  for (let i = 0; i < n; i++) np.set([pos.getX(i), pos.getY(i), pos.getZ(i)], i * 3);
+  const news = [];
+  for (let j = 0; j < k; j++) {
+    const t = (j + 1) / (k + 1);
+    np.set([
+      pos.getX(a) + (pos.getX(b) - pos.getX(a)) * t,
+      pos.getY(a) + (pos.getY(b) - pos.getY(a)) * t,
+      pos.getZ(a) + (pos.getZ(b) - pos.getZ(a)) * t
+    ], (n + j) * 3);
+    news.push(n + j);
+  }
+  const out = [];
+  for (let f = 0; f < idx.count / 3; f++) {
+    const tri = [idx.getX(f * 3), idx.getX(f * 3 + 1), idx.getX(f * 3 + 2)];
+    let done = false;
+    for (let q = 0; q < 3; q++) {
+      const p0 = tri[q], p1 = tri[(q + 1) % 3], r = tri[(q + 2) % 3];
+      if ((p0 === a && p1 === b) || (p0 === b && p1 === a)) {
+        const chain = p0 === a ? [a, ...news, b] : [b, ...news.slice().reverse(), a];
+        for (let i = 0; i < chain.length - 1; i++) out.push(chain[i], chain[i + 1], r);
+        done = true;
+        break;
+      }
+    }
+    if (!done) out.push(tri[0], tri[1], tri[2]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(np, 3));
+  g.setIndex(out);
+  m.userData.geo = g;
+  old.dispose();
+  return news;
+}
+
+function triNormalRaw(pos, a, b, c) {
+  const A = new THREE.Vector3().fromBufferAttribute(pos, a);
+  const B = new THREE.Vector3().fromBufferAttribute(pos, b).sub(A);
+  const C = new THREE.Vector3().fromBufferAttribute(pos, c).sub(A);
+  return B.cross(C);
+}
+function stripChains(m, L1, L2) {
+  const geo = m.userData.geo;
+  const pos = geo.attributes.position;
+  const idx = geo.index;
+  const S = new Set([...L1, ...L2]), S1 = new Set(L1), S2 = new Set(L2);
+  const keep = [];
+  const nRem = new THREE.Vector3();
+  let removed = 0;
+  for (let f = 0; f < idx.count / 3; f++) {
+    const a = idx.getX(f * 3), b = idx.getX(f * 3 + 1), c = idx.getX(f * 3 + 2);
+    const inAll = S.has(a) && S.has(b) && S.has(c);
+    const in1 = S1.has(a) && S1.has(b) && S1.has(c);
+    const in2 = S2.has(a) && S2.has(b) && S2.has(c);
+    if (inAll && !in1 && !in2) { nRem.add(triNormalRaw(pos, a, b, c)); removed++; }
+    else keep.push(a, b, c);
+  }
+  if (!removed) return;
+  const add = [];
+  const nNew = new THREE.Vector3();
+  for (let k = 0; k < L1.length - 1; k++) {
+    for (const t of [[L1[k], L1[k + 1], L2[k + 1]], [L1[k], L2[k + 1], L2[k]]]) {
+      if (new Set(t).size < 3) continue;
+      add.push(t);
+      nNew.add(triNormalRaw(pos, t[0], t[1], t[2]));
+    }
+  }
+  if (nNew.dot(nRem) < 0) for (const t of add) [t[1], t[2]] = [t[2], t[1]];
+  geo.setIndex([...keep, ...add.flat()]);
+}
+
+function makeCurve(m, e, keyOf) {
+  const chains = [];
+  for (const [a0, b0] of e.list) {
+    let a = a0, b = b0;
+    if (keyOf[a] !== e.ga.key) [a, b] = [b, a];
+    const pts = subdivideEdge(m, a, b, CURVE_SEGMENTS - 1);
+    chains.push({ a, b, pts });
+  }
+  const full = (ch) => [ch.a, ...ch.pts, ch.b];
+  for (let i = 0; i < chains.length; i++)
+    for (let j = i + 1; j < chains.length; j++) stripChains(m, full(chains[i]), full(chains[j]));
+  const pos = m.userData.geo.attributes.position;
+  const A = new THREE.Vector3().fromBufferAttribute(pos, chains[0].a);
+  const B = new THREE.Vector3().fromBufferAttribute(pos, chains[0].b);
+  const curve = {
+    chains,
+    o1: B.clone().sub(A).multiplyScalar(1 / 3),
+    o2: A.clone().sub(B).multiplyScalar(1 / 3)
+  };
+  for (const ch of chains) for (const i of ch.pts) m.userData.hidden.add(i);
+  m.userData.curves.push(curve);
+  updateGeometry(m);
+  return curve;
+}
+
+function recomputeCurves(m) {
+  const curves = m.userData.curves;
+  if (!curves || !curves.length) return;
+  const pos = m.userData.geo.attributes.position;
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C1 = new THREE.Vector3(), C2 = new THREE.Vector3();
+  for (const c of curves) {
+    for (const ch of c.chains) {
+      A.fromBufferAttribute(pos, ch.a);
+      B.fromBufferAttribute(pos, ch.b);
+      C1.copy(A).add(c.o1);
+      C2.copy(B).add(c.o2);
+      const n = ch.pts.length + 1;
+      for (let k = 1; k < n; k++) {
+        const t = k / n, s = 1 - t;
+        const w0 = s * s * s, w1 = 3 * s * s * t, w2 = 3 * s * t * t, w3 = t * t * t;
+        pos.setXYZ(ch.pts[k - 1],
+          A.x * w0 + C1.x * w1 + C2.x * w2 + B.x * w3,
+          A.y * w0 + C1.y * w1 + C2.y * w2 + B.y * w3,
+          A.z * w0 + C1.z * w1 + C2.z * w2 + B.z * w3);
+      }
+    }
+  }
+  pos.needsUpdate = true;
+}
+
+function curveHandles(m, c) {
+  const pos = m.userData.geo.attributes.position;
+  const ch = c.chains[0];
+  const A = new THREE.Vector3().fromBufferAttribute(pos, ch.a);
+  const B = new THREE.Vector3().fromBufferAttribute(pos, ch.b);
+  m.updateMatrixWorld();
+  return {
+    a: A.clone().applyMatrix4(m.matrixWorld),
+    b: B.clone().applyMatrix4(m.matrixWorld),
+    h1: A.clone().add(c.o1).applyMatrix4(m.matrixWorld),
+    h2: B.clone().add(c.o2).applyMatrix4(m.matrixWorld)
+  };
+}
+function curveScreenPoints(m, c, p) {
+  const pos = m.userData.geo.attributes.position;
+  const ch = c.chains[0];
+  const v = new THREE.Vector3();
+  return [ch.a, ...ch.pts, ch.b].map((i) => toScreen(v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld), p));
+}
+function distToSeg(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const L = dx * dx + dy * dy;
+  let t = L ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / L : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+}
+function distToPolyline(p, pts) {
+  let d = Infinity;
+  for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distToSeg(p, pts[i], pts[i + 1]));
+  return d;
+}
+
+function draw2D() {
+  if (!selected || !objects.includes(selected)) { overlay2d.innerHTML = ''; return; }
+  const m = selected;
+  const r = canvas.getBoundingClientRect();
+  const p = { w: r.width, h: r.height };
+  const d = build2D(m);
+  const sc = (v) => toScreen(v, p);
+  let svg = '';
+  for (const e of d.edges) {
+    const a = sc(e.ga.world), b = sc(e.gb.world);
+    svg += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#3b9cf0" stroke-width="2"/>`;
+  }
+  for (const c of m.userData.curves) {
+    const pts = curveScreenPoints(m, c, p).map((s) => s.x + ',' + s.y).join(' ');
+    const on = active2D && active2D.curve === c;
+    svg += `<polyline points="${pts}" fill="none" stroke="${on ? '#ffb020' : '#3b9cf0'}" stroke-width="${on ? 3 : 2}"/>`;
+  }
+  if (active2D && active2D.mesh === m) {
+    const h = curveHandles(m, active2D.curve);
+    for (const [end, hd] of [[h.a, h.h1], [h.b, h.h2]]) {
+      const s1 = sc(end), s2 = sc(hd);
+      svg += `<line x1="${s1.x}" y1="${s1.y}" x2="${s2.x}" y2="${s2.y}" stroke="#3b9cf0" stroke-width="1.5"/>`;
+      svg += `<rect x="${s2.x - 5}" y="${s2.y - 5}" width="10" height="10" transform="rotate(45 ${s2.x} ${s2.y})" fill="#ffffff" stroke="#3b9cf0" stroke-width="2"/>`;
+    }
+  }
+  for (const g of d.groups) {
+    const s = sc(g.world);
+    svg += `<circle cx="${s.x}" cy="${s.y}" r="6" fill="#ffffff" stroke="#3b9cf0" stroke-width="2.5"/>`;
+  }
+  overlay2d.innerHTML = svg;
+}
+
+function snapPlane(v) {
+  if (!gridSnapEl.checked) return v;
+  const { dir } = viewAxes();
+  if (Math.abs(dir.x) < 0.5) v.x = roundTo(v.x);
+  if (Math.abs(dir.y) < 0.5) v.y = roundTo(v.y);
+  if (Math.abs(dir.z) < 0.5) v.z = roundTo(v.z);
+  return v;
+}
+
+function down2D(e, p) {
+  update2DCamera();
+  if (e.button === 1 || e.button === 2) { drag2D = { type: 'pan', last: p }; return; }
+  if (e.button !== 0) return;
+  const m = selected;
+  if (m) {
+    const d = build2D(m);
+    if (active2D && active2D.mesh === m) {
+      const h = curveHandles(m, active2D.curve);
+      const which = [h.h1, h.h2].findIndex((w) => { const s = toScreen(w, p); return Math.hypot(s.x - p.x, s.y - p.y) < 10; });
+      if (which >= 0) {
+        const c = active2D.curve;
+        drag2D = { type: 'handle', mesh: m, curve: c, which, start: (which === 0 ? c.o1 : c.o2).clone(), p0: p };
+        return;
+      }
+    }
+    let best = null, bd = 10;
+    for (const g of d.groups) {
+      const s = toScreen(g.world, p);
+      const dd = Math.hypot(s.x - p.x, s.y - p.y);
+      if (dd < bd) { bd = dd; best = g; }
+    }
+    if (best) {
+      const pos = m.userData.geo.attributes.position;
+      const starts = best.idx.map((i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
+      drag2D = { type: 'point', mesh: m, group: best, starts, anchor: best.world.clone(), p0: p };
+      showCoord('頂点', best.world);
+      return;
+    }
+    for (const c of m.userData.curves) {
+      if (distToPolyline(p, curveScreenPoints(m, c, p)) < 8) {
+        active2D = { mesh: m, curve: c };
+        drag2D = { type: 'bend', mesh: m, curve: c, o1: c.o1.clone(), o2: c.o2.clone(), p0: p, moved: false };
+        return;
+      }
+    }
+    for (const ed of d.edges) {
+      if (distToSeg(p, toScreen(ed.ga.world, p), toScreen(ed.gb.world, p)) < 8) {
+        drag2D = { type: 'bendNew', mesh: m, edge: ed, keyOf: d.keyOf, p0: p };
+        return;
+      }
+    }
+  }
+  setRay(p);
+  const hits = raycaster.intersectObjects(objects, false);
+  if (hits.length) {
+    if (hits[0].object !== selected) { select(hits[0].object); active2D = null; }
+    drag2D = { type: 'none' };
+    return;
+  }
+  drag2D = { type: 'pan', last: p, start: p, clearOnClick: true };
+}
+
+function move2D(e, p) {
+  if (!drag2D) return;
+  if (drag2D.type === 'pan') {
+    const { right, up } = viewAxes();
+    const wpp = plane2D.size / p.h;
+    plane2D.target.addScaledVector(right, -(p.x - drag2D.last.x) * wpp).addScaledVector(up, (p.y - drag2D.last.y) * wpp);
+    drag2D.last = p;
+    return;
+  }
+  if (drag2D.type === 'bendNew') {
+    if (Math.hypot(p.x - drag2D.p0.x, p.y - drag2D.p0.y) < 3) return;
+    const c = makeCurve(drag2D.mesh, drag2D.edge, drag2D.keyOf);
+    active2D = { mesh: drag2D.mesh, curve: c };
+    drag2D = { type: 'bend', mesh: drag2D.mesh, curve: c, o1: c.o1.clone(), o2: c.o2.clone(), p0: drag2D.p0, moved: true };
+  }
+  const m = drag2D.mesh;
+  if (drag2D.type === 'point') {
+    const target = snapPlane(drag2D.anchor.clone().add(deltaWorld2D(drag2D.p0, p)));
+    const dw = target.clone().sub(drag2D.anchor);
+    const pos = m.userData.geo.attributes.position;
+    drag2D.group.idx.forEach((i, k) => {
+      const l = m.worldToLocal(drag2D.starts[k].clone().add(dw));
+      pos.setXYZ(i, l.x, l.y, l.z);
+    });
+    updateGeometry(m);
+    showCoord('頂点', target);
+    return;
+  }
+  if (drag2D.type === 'handle') {
+    const dl = localDelta(m, deltaWorld2D(drag2D.p0, p));
+    (drag2D.which === 0 ? drag2D.curve.o1 : drag2D.curve.o2).copy(drag2D.start).add(dl);
+    updateGeometry(m);
+    return;
+  }
+  if (drag2D.type === 'bend') {
+    if (Math.hypot(p.x - drag2D.p0.x, p.y - drag2D.p0.y) >= 3) drag2D.moved = true;
+    if (!drag2D.moved) return;
+    const dl = localDelta(m, deltaWorld2D(drag2D.p0, p)).multiplyScalar(1 / 0.75);
+    drag2D.curve.o1.copy(drag2D.o1).add(dl);
+    drag2D.curve.o2.copy(drag2D.o2).add(dl);
+    updateGeometry(m);
+  }
+}
+
+function up2D(e) {
+  if (drag2D && drag2D.type === 'pan' && drag2D.clearOnClick && e.target === canvas) {
+    const r = canvas.getBoundingClientRect();
+    if (Math.hypot(e.clientX - r.left - drag2D.start.x, e.clientY - r.top - drag2D.start.y) < 4) active2D = null;
+  }
+  if (drag2D && drag2D.type === 'bendNew') active2D = null;
+  drag2D = null;
+  showSelectedCoord();
+}
+
+function setup2D() {
+  canvas.addEventListener('wheel', (e) => {
+    if (appMode !== 'create' || !view2D) return;
+    e.preventDefault();
+    update2DCamera();
+    const p = pointer(e);
+    const { right, up } = viewAxes();
+    const nx = p.x / p.w * 2 - 1, ny = -(p.y / p.h) * 2 + 1;
+    const aspect = p.w / p.h;
+    const before = plane2D.target.clone()
+      .addScaledVector(right, nx * plane2D.size / 2 * aspect)
+      .addScaledVector(up, ny * plane2D.size / 2);
+    plane2D.size = Math.min(200, Math.max(0.5, plane2D.size * (e.deltaY < 0 ? 0.9 : 1 / 0.9)));
+    plane2D.target.copy(before)
+      .addScaledVector(right, -nx * plane2D.size / 2 * aspect)
+      .addScaledVector(up, -ny * plane2D.size / 2);
+  }, { passive: false });
+
+  document.querySelectorAll('[data-view2d]').forEach((b) => b.addEventListener('click', () => {
+    set2DView(b.dataset.view2d === '3d' ? null : b.dataset.view2d);
+  }));
+  document.getElementById('straighten-btn').addEventListener('click', () => {
+    if (!active2D) return;
+    const m = active2D.mesh, c = active2D.curve;
+    const pos = m.userData.geo.attributes.position;
+    const A = new THREE.Vector3().fromBufferAttribute(pos, c.chains[0].a);
+    const B = new THREE.Vector3().fromBufferAttribute(pos, c.chains[0].b);
+    c.o1.copy(B).sub(A).multiplyScalar(1 / 3);
+    c.o2.copy(A).sub(B).multiplyScalar(1 / 3);
+    updateGeometry(m);
+  });
+}
+
 function SimpleOrbitControls(camera, domElement) {
   this.camera = camera;
   this.domElement = domElement;
   this.target = new THREE.Vector3(0, 0, 0);
   this.enabled = true;
+  this.suspended = false;
   this.enableDamping = true;
   this.dampingFactor = 0.08;
   this.minDistance = 0.1;
@@ -1687,7 +2188,7 @@ function SimpleOrbitControls(camera, domElement) {
 
   domElement.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch') return;
-    if (!self.enabled) return;
+    if (!self.enabled || self.suspended) return;
     if (e.button === 0) rotating = true;
     else if (e.button === 2 || e.button === 1) panning = true;
     lastX = e.clientX; lastY = e.clientY;
@@ -1709,6 +2210,7 @@ function SimpleOrbitControls(camera, domElement) {
 
   domElement.addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (self.suspended) return;
     const zoomSpeed = 1 - 0.05 * self.zoomSensitivity;
     const clamped = Math.max(0.5, Math.min(0.98, zoomSpeed));
     if (e.deltaY < 0) scale *= clamped;
@@ -1717,7 +2219,7 @@ function SimpleOrbitControls(camera, domElement) {
 
   domElement.addEventListener('touchstart', (e) => {
     e.preventDefault();
-    if (!self.enabled) return;
+    if (!self.enabled || self.suspended) return;
     for (const t of e.changedTouches) {
       activeTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
     }
@@ -1736,7 +2238,7 @@ function SimpleOrbitControls(camera, domElement) {
 
   domElement.addEventListener('touchmove', (e) => {
     e.preventDefault();
-    if (!self.enabled) return;
+    if (!self.enabled || self.suspended) return;
     if (touchMode === 'rotate' && e.touches.length === 1) {
       const t = e.touches[0];
       const dx = t.clientX - lastX;
