@@ -228,6 +228,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .ds .dn b.neg{color:var(--red)}
 .pcall{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-bottom:6px}
 .res .btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.dev .ft .fb{display:flex;gap:6px;align-items:center}
+td.pm{white-space:nowrap;font-size:12px}
+td.pm button{border:1px solid var(--acc);color:var(--acc);background:transparent;padding:3px 10px;border-radius:6px;font-size:12px}
+td.pm button:hover{background:var(--acc-soft)}
+tr.me td{background:var(--acc-soft);font-weight:700}
+.mbox .res{font-size:13.5px}
+.mbox .go.alt{margin-top:14px}
 </style>
 </head>
 <body>
@@ -266,7 +273,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 <div id="toast"></div>
 
 <script>
-const VERSION='1.2.0';
+const VERSION='1.3.0';
 const START_YEAR=2000;
 const TYPES={
   keitai:{name:'ガラケー',base:5000,market:260,w:[.22,.14,.18,.18,.10,.12,.06],dev:2,unlock:0,year:2000,pre:'K',scale:.8},
@@ -284,13 +291,13 @@ const CATS=[
   {id:'storage',name:'ストレージ',tiers:[['内蔵 2MB',300,3,1995],['内蔵 16MB + miniSD',800,6,2003],['1GB',1500,10,2006],['8GB',2500,16,2009],['32GB',3500,24,2012],['128GB',5000,34,2016],['256GB',6000,45,2019],['1TB',10000,60,2022],['4TB',16000,74,2028]]}
 ];
 function partRc(t){return Math.round(300000*Math.pow(2,t-1))}
-const CAP=[40,80,160,320,640,1280];
+const CAP=[40,80,160,320,640,1280,2560,5120,10240,20480,40960];
 const TECH=[
   {id:'analytics',tab:'tech',name:'市場分析',desc:'設計画面に「予想販売数」と「予想レビュー」が表示される',lv:[[500000,2]]},
   {id:'pc',tab:'tech',name:'社内IT投資',desc:'社員に使わせるパソコンの段階を解禁する(Lv1: 開発用ワークステーション / Lv2: ハイエンドワークステーション)',lv:[[300000,1],[1500000,2]]},
   {id:'qa',tab:'tech',name:'品質管理',desc:'レビュー点が1段階ごとに +0.4',lv:[[800000,2],[3000000,3],[10000000,4]]},
   {id:'patent',tab:'tech',name:'特許戦略',desc:'開発費が1段階ごとに 10% 下がる',lv:[[1500000,2],[6000000,3],[20000000,4]]},
-  {id:'line',tab:'make',name:'生産ライン拡張',desc:'同時に生産できる量が増える(40 → 80 → 160 → 320 → 640 → 1280台/月)',lv:[[600000,2],[2000000,3],[7000000,4],[22000000,5],[70000000,6]]},
+  {id:'line',tab:'make',name:'生産ライン拡張',desc:'同時に生産できる量が増える(40 → 80 → 160 → 320 → 640 → 1280 → 2560 → 5120 → 10240 → 20480 → 40960台/月)',lv:[[600000,2],[2000000,3],[7000000,4],[22000000,5],[70000000,6],[150000000,6],[350000000,7],[800000000,7],[1800000000,8],[4000000000,8]]},
   {id:'prod',tab:'make',name:'生産技術',desc:'原価が1段階ごとに 4% 下がる',lv:[[1000000,2],[4000000,3],[14000000,4]]},
   {id:'ads',tab:'biz',name:'広告戦略',desc:'売れ行きが1段階ごとに 8% 増え、ファンも増えやすくなる',lv:[[1200000,2],[5000000,3],[18000000,4]]},
   {id:'global',tab:'biz',name:'海外展開',desc:'市場規模が 1.25倍 / 1.5倍 / 2倍 になる',lv:[[3000000,3],[12000000,4],[40000000,5]]},
@@ -320,7 +327,6 @@ const GOALS=[
   {id:'hq',name:'本社キャンパスに移転する',ok:()=>S.office>=4},
   {id:'m10',name:'資金 10億円',ok:()=>S.money>=1e9}
 ];
-const RIVALS=['ネクスタ社','アルク電機','ミライテック','ソラリス','オリオン工業'];
 const KEY='smaho-empire-save-v5';
 const DAY_MS=2000;
 
@@ -420,17 +426,18 @@ const BK=.0956;
 const RENAME_COST=100000;
 
 let S,playing=false,timer=null,inGame=false;
-const newMon=()=>({rev:0,cogs:0,fixed:0,units:0,demand:0,lost:0,sup:0});
+const newMon=()=>({rev:0,cogs:0,fixed:0,units:0,demand:0,lost:0,sup:0,ut:{}});
 function fresh(name){
-  return{name:name||'ノーネーム社',money:3000000,day:0,speed:1,fans:0,owned:{keitai:true},
+  return withS({name:name||'ノーネーム社',money:3000000,day:0,speed:1,fans:0,owned:{keitai:true},
     unl:{screen:0,cpu:0,battery:0,camera:0,material:0,comm:0,storage:0},
     tech:{},office:0,fac:{lab:0,factory:0,pr:0},
     research:[],dev:[],sales:[],trend:null,
-    rival:{q:eraQ(START_YEAR)*.8,name:RIVALS[0]},log:[],last:null,mon:newMon(),goals:{},retired:[],
+    rivals:[],fx:[],hist:{},share:null,log:[],last:null,mon:newMon(),goals:{},retired:[],
     ui:{tab:'home',rtab:'parts',dtab:'parts'},
     sel:{type:'keitai',target:[],parts:{form:0,kcam:0,screen:0,cpu:0,battery:0,camera:0,material:0,comm:0,storage:0,thick:1,finish:0,color:0,bezel:0,fcam:0,camShape:0,mp:0,corner:1,frame:1,ant:0,fp:0,face:0,os:0,port:0,jack:0},price:0,touched:false},
-    n:1,over:false,top:false,released:0,totalUnits:0,rp:0,staff:[Object.assign({id:0,name:(name||'ノーネーム社')+'の社長(あなた)',score:5,sal:0,boss:true},BOSS_STATS)],cands:[],sid:1};
+    n:1,over:false,top:false,released:0,totalUnits:0,rp:0,staff:[Object.assign({id:0,name:(name||'ノーネーム社')+'の社長(あなた)',score:5,sal:0,boss:true},BOSS_STATS)],cands:[],sid:1},rivalsInit);
 }
+function withS(o,fn){const p=S;S=o;try{fn()}finally{S=p}return o}
 function peek(){try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):null}catch(e){return null}}
 function merge(d){
   const f=fresh();
@@ -448,7 +455,9 @@ function merge(d){
   if(!d.cands)d.cands=[];if(!d.sid)d.sid=1;
   if(!d.sel.target)d.sel.target=[];
   d.ui=Object.assign({},f.ui,d.ui);d.ui.tab='home';
-  return Object.assign(f,d);
+  const needR=!d.rivals;delete d.rival;
+  if(!d.hist){d.hist={};HIST.forEach((h,i)=>{if(histKey(h)<=Math.floor((d.day||0)/30))d.hist[i]=1})}
+  return withS(Object.assign(f,d),()=>{if(needR)rivalsInit()});
 }
 function save(){if(!inGame)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
@@ -480,7 +489,7 @@ function optYear(type,k,i){
   return (LYR[k]||[])[Math.min(i,(LYR[k]||[0]).length-1)]||START_YEAR;
 }
 const techLv=id=>S.tech[id]||0;
-const cap=()=>CAP[techLv('line')];
+const cap=()=>Math.round(CAP[techLv('line')]*fxMul('cap'));
 function lookOf(parts){
   const m=parts.material||0,t=parts.thick==null?1:parts.thick;
   return {m,thick:THICK[t],ti:t,finish:FINISH[m][parts.finish||0]||FINISH[m][0],color:(parts.color||0)>=COLORS[m].length?['カスタム',parts.ccol||'#8a8f98',800]:COLORS[m][parts.color||0]};
@@ -537,7 +546,7 @@ function unitCost(type,parts){
   const L=lookOf(parts);
   return TYPES[type].base+CATS.reduce((a,c)=>a+c.tiers[parts[c.id]||0][1],0)+Math.round(L.thick.cost*SIZE_MUL[type])+L.finish[1]+L.color[2]+designExtra(type,parts)[0];
 }
-function costMult(){return (1-.06*S.fac.factory)*(1-.04*techLv('prod'))}
+function costMult(){return (1-.06*S.fac.factory)*(1-.04*techLv('prod'))*fxMul('cost')}
 function quality(type,parts){const L=lookOf(parts);return CATS.reduce((a,c,i)=>a+TYPES[type].w[i]*c.tiers[parts[c.id]||0][2],0)+L.thick.q+L.finish[2]+designExtra(type,parts)[1]}
 function refPrice(q){return 15000+q*2200}
 function devCost(type,q){return Math.round((300000+q*20000)*TYPES[type].dev/2*(1-.1*techLv('patent'))/1000)*1000}
@@ -595,14 +604,14 @@ function demand(p,rnd){
   const pf=clamp(Math.pow(refPrice(p.q)/p.price,2),0,3);
   let tm=1;
   if(S.trend){const tier=p.parts[S.trend.cat]||0,bt=bestTier(S.trend.cat,curYear());tm=tier>=bt-1?1.35:tier<=bt-3?.8:1}
-  const rf=clamp(.55+(p.q/S.rival.q)*.45,.5,1.4);
+  const rf=clamp(.55+(p.q/rivalQ(p.type))*.45,.5,1.4);
   const decay=Math.exp(-p.age/150);
   const gm=[1,1.25,1.5,2][techLv('global')];
   const ad=1+.08*techLv('ads');
   const wom=(p.rvN||0)>=10?clamp(1+(userAvg(p)-3)*.1,.8,1.2):1;
   const qr=clamp(p.qr==null?1:p.qr,.4,1.6),dr=clamp(p.dr==null?1:p.dr,.4,1.6),bf=bugFactor(p.bugs||0);
   const appeal=SEGS.reduce((a,s)=>a+s.share*targetMul(p.target,s.id)*Math.pow(nq(segSpec(p,s))/60,2.5*s.spec)*Math.pow(pf,s.price)*Math.pow(qr,s.qual*.6)*Math.pow(dr,s.des*.6)*Math.pow(bf,s.bug),0);
-  return T.market*marketMul(p.type,S.day/360+START_YEAR)*gm*ad*(.6+S.fans/500)*appeal*tm*rf*decay*wom*rnd;
+  return T.market*marketMul(p.type,S.day/360+START_YEAR)*gm*ad*(.6+S.fans/500)*appeal*tm*rf*decay*wom*fxMul('dem',p.type)*promoMul(p)*rnd;
 }
 function segSpec(p,s){
   if(!s.parts)return p.q;
@@ -625,7 +634,7 @@ function benchBest(){
   const parts={};CATS.forEach(c=>{parts[c.id]=bestTier(c.id,y)});
   benchBest.y=y;benchBest.v=benchOf('phone',parts,0).total;return benchBest.v;
 }
-function rivalBench(){return Math.round(benchBest()*Math.exp(BK*(S.rival.q-eraQ(S.day/360+START_YEAR))))}
+function rivalBench(type){return Math.round(benchBest()*Math.exp(BK*(rivalQ(type||'phone')-eraQ(S.day/360+START_YEAR))))}
 function userAvg(p){
   if(!p.rvN)return 0;
   let t=0;p.stars.forEach((c,i)=>{t+=c*(i+1)});return t/p.rvN;
@@ -653,7 +662,7 @@ function genReview(p){
   if(sg.bench&&p.bench){if(br>=.95)pos.push(sg.id==='gamer'?'ベンチマークが高くて重いゲームもヌルヌル動く':'ベンチマークが高くて編集作業が速い');else if(br<.6)neg.push(sg.id==='gamer'?'ベンチマークが低くてゲームがカクつく':'書き出しに時間がかかる')}
   if(tgt)pos.push(sg.id==='gamer'?'ゲーマー向けに作られていてうれしい':sg.id==='camera'?'カメラにこだわっているのが伝わる':sg.id==='office'?'仕事で使いやすい':sg.id==='creator'?'クリエイター向けの作りがありがたい':'気軽に使えて良い');
   if(ratio<.87)neg.push('値段が高すぎる');else if(ratio>1.25)pos.push('この価格ならコスパが良い');
-  if(p.q<S.rival.q*.8)neg.push(S.rival.name+'の新型の方が良さそう');
+  const rt=rivalTop(p.type);if(rt&&p.q<rt.p.q*.8)neg.push(rt.name+'の「'+rt.p.name+'」の方が良さそう');
   const pick=a=>a[Math.floor(Math.random()*a.length)];
   let text;
   if(stars>=4)text=pos.length?pick(pos):'満足して使っている';
@@ -669,6 +678,195 @@ function toast(t){const e=document.getElementById('toast');e.textContent=t;e.cla
 function defaultPrice(){const s=S.sel;return Math.round(refPrice(quality(s.type,s.parts))*.95/1000)*1000}
 function checkGoals(){GOALS.forEach(g=>{if(!S.goals[g.id]&&g.ok()){S.goals[g.id]=1;addLog('目標達成: '+g.name);toast('目標達成: '+g.name)}})}
 
+const RIVAL_DEF=[
+  {id:'nexta',name:'ネクスタ社',pre:'NX-',fans:40000,skill:.93,types:{keitai:1995,phone:2007,tablet:2010}},
+  {id:'arc',name:'アルク電機',pre:'ARC ',fans:30000,skill:.86,types:{keitai:1995,laptop:1995,phone:2009}},
+  {id:'mirai',name:'ミライテック',pre:'Mirai ',fans:26000,skill:.89,types:{keitai:1995,laptop:1995,phone:2008,tablet:2011}},
+  {id:'solaris',name:'ソラリス',pre:'Solaris ',fans:12000,skill:.91,types:{phone:2010,tablet:2012}},
+  {id:'orion',name:'オリオン工業',pre:'Orion ',fans:22000,skill:.8,types:{keitai:1995,laptop:1995,tablet:2013}}
+];
+const ADS=[
+  {name:'Web広告',cost:300000,mul:.15,fans:150,desc:'ネットのバナー・検索広告'},
+  {name:'雑誌・交通広告',cost:1500000,mul:.35,fans:700,desc:'雑誌の見開きや駅のポスター'},
+  {name:'テレビCM',cost:6000000,mul:.7,fans:3000,desc:'全国ネットでCMを流す'}
+];
+const AD_DAYS=30;
+const LAUNCH=[
+  {name:'小さな発表会',cost:500000,hype:.3,fans:200,desc:'記者を数十人呼んで発表する'},
+  {name:'大規模な発表会',cost:3000000,hype:.7,fans:1500,desc:'大きな会場とネット中継で発表する'}
+];
+const HIST=[
+  {y:2001,m:10,t:'国内で3Gサービスが始まった。通信の速い機種が注目されている',trend:'comm',fx:null},
+  {y:2003,m:4,t:'カメラ付きケータイが大人気。写真を送り合うのが当たり前に',trend:'camera',fx:null},
+  {y:2007,m:1,t:'タッチ操作の新しいスマートフォンが発表され、世界中で話題に',fx:null},
+  {y:2008,m:7,t:'スマホ向けのアプリストアが始まり、スマホの人気が高まっている',fx:{dem:{phone:1.2},mon:12}},
+  {y:2008,m:10,t:'リーマンショックで景気が悪化。高い買い物を控える人が増えている',fx:{dem:{all:.85},mon:12}},
+  {y:2010,m:12,t:'LTE(4G)サービスが始まった',trend:'comm',fx:null},
+  {y:2011,m:3,t:'東日本大震災の影響で部品の供給が滞っている',fx:{cost:1.1,cap:.8,mon:3}},
+  {y:2014,m:3,t:'消費税が8%に上がる前の駆け込み需要で売れ行きが伸びている',fx:{dem:{all:1.2},mon:1}},
+  {y:2014,m:4,t:'増税後で売れ行きが落ち込んでいる',fx:{dem:{all:.9},mon:3}},
+  {y:2019,m:9,t:'消費税が10%に上がる前の駆け込み需要で売れ行きが伸びている',fx:{dem:{all:1.1},mon:1}},
+  {y:2019,m:10,t:'増税後で売れ行きが落ち込んでいる',fx:{dem:{all:.93},mon:2}},
+  {y:2020,m:3,t:'5Gサービスが始まった',trend:'comm',fx:null},
+  {y:2020,m:4,t:'外出自粛でリモートワークが広がり、ノートPCとタブレットの需要が急増している',fx:{dem:{laptop:1.5,tablet:1.35,phone:.92},mon:9}},
+  {y:2021,m:1,t:'世界的な半導体不足で部品が手に入りにくくなっている',fx:{cost:1.15,cap:.85,mon:24}},
+  {y:2022,m:6,t:'急激な円安で部品の値段が上がっている',fx:{cost:1.1,mon:18}},
+  {y:2023,m:1,t:'生成AIが話題に。処理性能の高い機種が注目されている',trend:'cpu',fx:null}
+];
+const histKey=h=>(h.y-START_YEAR)*12+h.m-1;
+const monIdx=()=>Math.floor(S.day/30);
+
+function fxMul(kind,type){
+  return (S.fx||[]).reduce((a,f)=>{
+    if(kind==='dem'){const d=f.dem||{};return a*(d.all||1)*(d[type]||1)}
+    return a*(f[kind]||1);
+  },1);
+}
+function fxText(f){
+  const out=[];
+  if(f.dem)Object.keys(f.dem).forEach(k=>{const v=f.dem[k];out.push((k==='all'?'全製品':TYPES[k].name)+'の売れ行き '+(v>1?'+':'')+Math.round((v-1)*100)+'%')});
+  if(f.cost)out.push('原価 +'+Math.round((f.cost-1)*100)+'%');
+  if(f.cap)out.push('生産能力 '+Math.round((f.cap-1)*100)+'%');
+  return out.join(' ・ ');
+}
+function freshRivals(){return RIVAL_DEF.map(d=>({id:d.id,fans:d.fans,prod:{},next:{},n:1}))}
+function rivalsInit(){
+  S.rivals=freshRivals();
+  S.rivals.forEach(r=>Object.keys(rivalDef(r).types).forEach(t=>{if(rivalIn(r,t))rivalLaunch(r,t,true)}));
+}
+function rivalDef(r){return RIVAL_DEF.find(d=>d.id===r.id)}
+function rivalIn(r,type){const y=rivalDef(r).types[type];return y!=null&&y<=curYear()&&TYPES[type].year<=curYear()}
+function rivalLaunch(r,type,quiet){
+  const D=rivalDef(r),y=S.day/360+START_YEAR;
+  const q=eraQ(y)*D.skill*(.88+Math.random()*.16)*(quiet?.92:1);
+  const price=Math.round(refPrice(q)*(.9+Math.random()*.3)/1000)*1000;
+  const name=D.pre+TYPES[type].pre+(r.n++);
+  const rv=clamp(1.5+nq(q)/11-Math.max(0,price/refPrice(q)-1)*3+(Math.random()-.5)*1.2,1,10);
+  r.prod[type]={name,q,price,review:rv,age:quiet?Math.floor(Math.random()*240):0};
+  r.next[type]=S.day+300+Math.floor(Math.random()*150);
+  if(!quiet)return D.name+'が'+TYPES[type].name+'「'+name+'」を発売(性能 '+q.toFixed(0)+' ・ '+yen(price)+' ・ レビュー '+rv.toFixed(1)+')';
+}
+function rivalTop(type){
+  let best=null;
+  (S.rivals||[]).forEach(r=>{const p=r.prod[type];if(p&&rivalIn(r,type)&&(!best||p.q>best.p.q))best={r,p,name:rivalDef(r).name}});
+  return best;
+}
+function rivalQ(type){const t=rivalTop(type);return t?t.p.q:eraQ(S.day/360+START_YEAR)*.8}
+function rivalUnits(r,type){
+  const p=r.prod[type];if(!p||!rivalIn(r,type))return 0;
+  const y=S.day/360+START_YEAR;
+  const pf=clamp(Math.pow(refPrice(p.q)/p.price,2),0,3);
+  return TYPES[type].market*marketMul(type,y)*(.6+r.fans/500)*Math.pow(clamp(nq(p.q)/60,0,2),2.5)*pf*Math.exp(-p.age/150)*fxMul('dem',type)*clamp(.8+p.review/25,.8,1.2);
+}
+function rivalsMonth(say){
+  S.rivals.forEach(r=>{
+    const D=rivalDef(r);
+    Object.keys(D.types).forEach(type=>{
+      if(!rivalIn(r,type))return;
+      if(!r.prod[type]){say(D.name+'が'+TYPES[type].name+'市場に参入');say(rivalLaunch(r,type,false));return}
+      r.prod[type].age+=30;
+      if(S.day>=r.next[type])say(rivalLaunch(r,type,false));
+    });
+    const ps=Object.values(r.prod);
+    const avg=ps.length?ps.reduce((a,p)=>a+p.review,0)/ps.length:6;
+    r.fans=Math.max(2000,r.fans*(1+(avg-6)*.004+(Math.random()-.5)*.01));
+  });
+}
+function shareCalc(){
+  const rows={};let tot=0,me=0;const comp={};
+  Object.keys(TYPES).forEach(type=>{
+    if(TYPES[type].year>curYear())return;
+    const mine=(S.mon.ut||{})[type]||0;
+    const list=[{name:S.name,me:true,u:mine}];
+    S.rivals.forEach(r=>{const u=Math.round(rivalUnits(r,type));if(u>0)list.push({name:rivalDef(r).name,u})});
+    const sum=list.reduce((a,x)=>a+x.u,0);
+    if(!sum&&!S.owned[type])return;
+    list.sort((a,b)=>b.u-a.u);
+    rows[type]={list,sum};
+    list.forEach(x=>{comp[x.name]=(comp[x.name]||0)+x.u});
+    tot+=sum;me+=mine;
+  });
+  const all=Object.keys(comp).map(n=>({name:n,me:n===S.name,u:comp[n]})).sort((a,b)=>b.u-a.u);
+  const rank=all.findIndex(x=>x.me)+1;
+  return {rows,all,tot,share:tot?me/tot:0,rank};
+}
+function marketMonth(say){
+  const sh=shareCalc(),prev=S.share;
+  S.share={all:sh.all,rows:sh.rows,tot:sh.tot,share:sh.share,rank:sh.rank};
+  if(prev&&prev.rank&&sh.rank&&sh.rank<prev.rank&&S.released)say('業界シェア '+sh.rank+'位に浮上(シェア '+(sh.share*100).toFixed(1)+'%)');
+  else if(prev&&prev.rank&&sh.rank>prev.rank&&S.released)say('業界シェア '+sh.rank+'位に後退(シェア '+(sh.share*100).toFixed(1)+'%)');
+}
+function histMonth(say){
+  S.fx=(S.fx||[]).filter(f=>--f.left>0);
+  const mi=monIdx();
+  HIST.forEach((h,i)=>{
+    if(histKey(h)!==mi||S.hist[i])return;
+    S.hist[i]=1;
+    say(h.t);
+    if(h.trend)S.trend={cat:h.trend,left:6};
+    if(h.fx)S.fx.push(Object.assign({t:h.t,left:h.fx.mon},h.fx));
+  });
+}
+const TROUBLE={
+  keitai:['バッテリーが異常に発熱する','ヒンジが折れやすい','ボタンが反応しなくなる'],
+  phone:['バッテリーが膨らむ','画面が勝手に反応する','充電中に異常に熱くなる'],
+  tablet:['バッテリーが膨らむ','画面に線が入る','充電できなくなる'],
+  laptop:['バッテリーが発火するおそれがある','キーボードが壊れやすい','ヒンジが割れる']
+};
+function troubleMonth(p,say){
+  p.tr=p.tr||{};
+  if(p.age>360)return;
+  const b=p.bugs||0,qr=p.qr==null?1:p.qr;
+  if(!p.tr.flame&&b>50&&Math.random()<(b-50)/600){
+    p.tr.flame=1;p.flame=60;
+    const lost=Math.round(S.fans*.05);S.fans-=lost;
+    for(let i=0;i<3;i++){p.stars[0]++;p.rvN++;p.rvs.unshift({s:1,t:['不具合だらけで使い物にならない','アップデートしたら余計に落ちるようになった','メーカーの対応が遅すぎる'][i],n:NICK[Math.floor(Math.random()*NICK.length)]+Math.floor(Math.random()*90+10),d:S.day})}
+    if(p.rvs.length>12)p.rvs.length=12;
+    say('「'+p.name+'」の不具合がSNSで炎上(ファン -'+lost.toLocaleString()+'人)');
+  }
+  if(!p.tr.recall&&qr<.85&&Math.random()<(.85-qr)*.3){
+    p.tr.recall=1;p.recall=90;
+    const cost=Math.round(p.total*p.cost*.25+1000000);S.money-=cost;
+    const lost=Math.round(S.fans*.08);S.fans-=lost;
+    const why=TROUBLE[p.type][Math.floor(Math.random()*3)];
+    say('「'+p.name+'」で「'+why+'」問題が見つかりリコール(費用 '+fmt(cost)+' ・ ファン -'+lost.toLocaleString()+'人)');
+  }
+}
+function promoMul(p){
+  let m=1;
+  if(p.ad)m*=1+ADS[p.ad.k].mul;
+  if(p.hype)m*=1+p.hype*Math.exp(-p.age/45);
+  if(p.flame>0)m*=.6;
+  if(p.recall>0)m*=.5;
+  return m;
+}
+function promoDay(p){
+  if(p.ad&&--p.ad.left<=0)p.ad=null;
+  if(p.flame>0)p.flame--;
+  if(p.recall>0)p.recall--;
+}
+function promoState(p){
+  const s=[];
+  if(p.ad)s.push(ADS[p.ad.k].name+' あと'+p.ad.left+'日');
+  if(p.flame>0)s.push('<b class="neg">炎上中</b>');
+  if(p.recall>0)s.push('<b class="neg">リコール中</b>');
+  return s.join('<br>');
+}
+function showAdMenu(p){
+  document.getElementById('mbox').innerHTML=
+   '<h3>「'+esc(p.name)+'」の広告</h3><p class="sub">'+AD_DAYS+'日間、売れ行きが上がり、ファンも増えます。</p>'+
+   ADS.map((a,i)=>'<div class="res"><span>'+a.name+'<small>'+a.desc+' ・ 売れ行き +'+Math.round(a.mul*100)+'%</small></span><button data-act="ad" data-id="'+p.id+'" data-k="'+i+'"'+(S.money<a.cost?' disabled':'')+'>'+fmt(a.cost)+'</button></div>').join('')+
+   '<button class="go alt" data-act="close">閉じる</button>';
+  document.getElementById('modal').classList.add('on');
+}
+function showLaunchMenu(d){
+  document.getElementById('mbox').innerHTML=
+   '<h3>「'+esc(d.name)+'」の発表会</h3><p class="sub">発売前に期待を高めて、発売直後の売れ行きを伸ばします。出来が悪いと期待外れになって逆効果です。</p>'+
+   LAUNCH.map((a,i)=>'<div class="res"><span>'+a.name+'<small>'+a.desc+' ・ 発売直後の売れ行き +'+Math.round(a.hype*100)+'%</small></span><button data-act="launch" data-id="'+d.id+'" data-k="'+i+'"'+(S.money<a.cost?' disabled':'')+'>'+fmt(a.cost)+'</button></div>').join('')+
+   '<button class="go alt" data-act="close">閉じる</button>';
+  document.getElementById('modal').classList.add('on');
+}
+
 function tickDay(){
   const ev={msgs:[],released:[],research:false};
   const say=m=>{ev.msgs.push(m);addLog(m)};
@@ -683,9 +881,10 @@ function tickDay(){
     const qr=d.qp/expQual(d),dr=d.dp/expDes(d),bp=Math.round(d.bp);
     const rv=releaseReview(d.q,d.price,qr,dr,bp);
     const p={id:d.id,name:d.name,type:d.type,target:d.target||[],bench:benchOf(d.type,d.parts,bp),parts:d.parts,q:d.q,price:d.price,cost:d.cost,age:0,total:0,mUnits:0,last:0,carry:0,
-      review:rv,bugs:bp,qp:Math.round(d.qp),dp:Math.round(d.dp),eq:Math.round(expQual(d)),ed:Math.round(expDes(d)),qr,dr,stars:[0,0,0,0,0],rvs:[],rvN:0,rvCarry:0};
+      review:rv,bugs:bp,qp:Math.round(d.qp),dp:Math.round(d.dp),eq:Math.round(expQual(d)),ed:Math.round(expDes(d)),qr,dr,stars:[0,0,0,0,0],rvs:[],rvN:0,rvCarry:0,hype:d.hype||0,tr:{}};
     S.sales.push(p);S.released++;ev.released.push(p);
     say('「'+d.name+'」を発売。レビュー '+rv.toFixed(1)+' / 10(クオリティ '+p.qp+' ・ デザイン '+p.dp+' ・ バグ '+bp+')');
+    if(p.hype&&rv<5){const lost=Math.round(S.fans*p.hype*.1);S.fans-=lost;say('「'+d.name+'」は発表会で期待された割に出来が悪く、期待外れと言われている(ファン -'+lost.toLocaleString()+'人)');p.hype=-p.hype*.5}
     return false;
   });
   const ds=S.sales.map(p=>Math.max(0,demand(p,.7+Math.random()*.6))/30);
@@ -695,11 +894,12 @@ function tickDay(){
   S.sales.forEach((p,i)=>{
     const raw=ds[i]*f+p.carry,u=Math.floor(raw);
     p.carry=raw-u;p.mUnits+=u;p.total+=u;
-    rev+=u*p.price;cogs+=u*p.cost*costMult();units+=u;
+    rev+=u*p.price;cogs+=u*p.cost*costMult();units+=u;S.mon.ut[p.type]=(S.mon.ut[p.type]||0)+u;
     S.fans+=Math.max(0,u*.03*(p.review-4.5))*fanMul;
     p.rvCarry+=u/15;
     for(let k=0;k<3&&p.rvCarry>=1;k++){genReview(p);p.rvCarry-=1}
     if(p.rvCarry>3)p.rvCarry=3;
+    promoDay(p);
     p.age++;
   });
   const sup=[0,40,90,160][techLv('support')]*S.fans/30;
@@ -742,11 +942,10 @@ function monthEnd(say){
     S.trend={cat:c.id,left:2+Math.floor(Math.random()*7)};
     say('世間で「'+c.name+'」が話題になっている');
   }
-  S.rival.q+=(eraQ(S.day/360+START_YEAR)*.8-S.rival.q)*.12+(Math.random()-.4)*.3;
-  if((S.day/30)%6===0){
-    S.rival.name=RIVALS[Math.floor(Math.random()*RIVALS.length)];
-    say(S.rival.name+'が新型フラッグシップを発表(性能 '+S.rival.q.toFixed(0)+')');
-  }
+  histMonth(say);
+  S.sales.forEach(p=>troubleMonth(p,say));
+  rivalsMonth(say);
+  marketMonth(say);
   if(!S.top&&S.money>=1e9)S.top=true;
   newCands();
   S.mon=newMon();
@@ -780,7 +979,7 @@ function showRelease(p){
    '<div class="kv"><span>クオリティ(目安 '+p.eq+')</span><b class="'+(p.qr<.85?'neg':'')+'">'+p.qp+' ・ '+rateLabel(p.qr)+'</b></div>'+
    '<div class="kv"><span>デザイン(目安 '+p.ed+')</span><b class="'+(p.dr<.85?'neg':'')+'">'+p.dp+' ・ '+rateLabel(p.dr)+'</b></div>'+
    '<div class="kv"><span>バグ(目安 0〜100)</span><b class="'+(p.bugs>100?'neg':'')+'">'+p.bugs+'</b></div>'+
-   '<div class="kv"><span>ベンチマーク(ライバル '+rivalBench().toLocaleString()+')</span><b class="'+(p.bench.total>=rivalBench()?'pos':'neg')+'">'+p.bench.total.toLocaleString()+'</b></div>'+
+   '<div class="kv"><span>ベンチマーク(ライバル '+rivalBench(p.type).toLocaleString()+')</span><b class="'+(p.bench.total>=rivalBench(p.type)?'pos':'neg')+'">'+p.bench.total.toLocaleString()+'</b></div>'+
    '<div class="kv"><span>ターゲット</span><b>'+targetName(p.target)+'</b></div>'+
    '<div class="kv"><span>レビュー</span><b>'+p.review.toFixed(1)+' / 10</b></div>'+
    '<div class="kv"><span>販売価格</span><b>'+yen(p.price)+'</b></div>'+
@@ -1511,7 +1710,7 @@ function renderBar(){
   document.getElementById('bar').innerHTML=
    '<div class="co"><small id="b-rank"></small><b id="b-name"></b><span id="b-office"></span></div>'+
    '<div class="date" id="b-date"></div>'+timeCtl()+
-   '<div class="kvs">'+kvRow('b-users','ユーザー数')+kvRow('b-fans','ファン')+kvRow('b-rel','発売した製品')+kvRow('b-cap','生産能力')+kvRow('b-fixed','毎月の固定費')+'</div>'+
+   '<div class="kvs">'+kvRow('b-share','業界シェア')+kvRow('b-users','ユーザー数')+kvRow('b-fans','ファン')+kvRow('b-rel','発売した製品')+kvRow('b-cap','生産能力')+kvRow('b-fixed','毎月の固定費')+'</div>'+
    '<span class="grow"></span>'+
    '<button class="go alt" data-act="title">タイトルへ</button>';
   document.getElementById('subbar').innerHTML=
@@ -1528,6 +1727,7 @@ function updateBar(){
   t('t-money',fmt(S.money));t('b-date',dayLabel(S.day));t('s-date',dayLabel(S.day));
   t('t-rp',Math.floor(S.rp).toLocaleString()+' pt');t('t-rpd','+'+r1(rpPerDay())+' pt/日');
   t('b-users',S.totalUnits.toLocaleString()+'人');t('b-fans',Math.round(S.fans).toLocaleString()+'人');t('b-cap',cap()+'台/月');
+  t('b-share',S.share&&S.share.rank?S.share.rank+'位 ・ '+(S.share.share*100).toFixed(1)+'%':'-');
   t('b-rel',String(S.released));t('b-fixed',fmt(fixedCost()));
   ['t-money'].forEach(id=>{const m=document.getElementById(id);if(m)m.className=S.money<0?'neg':''});
   document.querySelectorAll('[data-act=play]').forEach(p=>{const v=playing?'停止':'再生';if(p.textContent!==v)p.textContent=v;p.classList.toggle('stop',playing)});
@@ -1668,13 +1868,14 @@ function renderSales(){
     '<div class="dev" data-id="'+d.id+'"><div class="dt"><b>'+esc(d.name)+'</b><span>'+TYPES[d.type].name+'</span></div>'+
     '<div class="dstats"><div><small>クオリティ</small><b data-f="q"></b></div><div><small>デザイン</small><b data-f="d"></b></div><div class="bugs"><small>バグ</small><b data-f="bug"></b></div><div><small>残り</small><b data-f="days"></b></div></div>'+
     '<div class="prog"><div data-f="bar"></div></div>'+
-    '<div class="ft"><span>デバッグ費用 <b data-f="dcost"></b></span><button data-act="debug" data-id="'+d.id+'">デバッグ(バグ -'+DEBUG_N+')</button></div></div>').join(''));
+    '<div class="ft"><span>デバッグ費用 <b data-f="dcost"></b></span><span class="fb"><button data-act="debug" data-id="'+d.id+'">デバッグ(バグ -'+DEBUG_N+')</button>'+
+    (d.hype?'<span>'+LAUNCH.find(x=>x.hype===d.hype).name+'済み</span>':'<button data-act="launchmenu" data-id="'+d.id+'">発表会</button>')+'</span></div></div>').join(''));
   updateDevLive();
   let t='';
   if(S.sales.length){
-    t='<p class="note" style="margin-top:6px">販売中</p><div class="tbl"><table><tr><th>製品</th><th>性能</th><th>クオリティ</th><th>デザイン</th><th>バグ</th><th>ベンチ</th><th>専門</th><th>ユーザー評価</th><th>価格</th><th>今月</th><th>ユーザー数</th></tr>';
+    t='<p class="note" style="margin-top:6px">販売中</p><div class="tbl"><table><tr><th>製品</th><th>性能</th><th>クオリティ</th><th>デザイン</th><th>バグ</th><th>ベンチ</th><th>専門</th><th>ユーザー評価</th><th>価格</th><th>今月</th><th>ユーザー数</th><th>宣伝・状態</th></tr>';
     S.sales.forEach(p=>{
-      t+='<tr><td>'+esc(p.name)+'</td><td>'+p.q.toFixed(0)+'</td><td>'+(p.qp!=null?p.qp:'-')+'</td><td>'+(p.dp!=null?p.dp:'-')+'</td><td>'+p.bugs+'</td><td>'+(p.bench?p.bench.total.toLocaleString():'-')+'</td><td>'+p.review.toFixed(1)+'</td><td>'+(p.rvN?'★'+userAvg(p).toFixed(1):'-')+'</td><td>'+yen(p.price)+'</td><td>'+p.mUnits.toLocaleString()+'台</td><td>'+Math.round(p.total).toLocaleString()+'人</td></tr>';
+      t+='<tr><td>'+esc(p.name)+'</td><td>'+p.q.toFixed(0)+'</td><td>'+(p.qp!=null?p.qp:'-')+'</td><td>'+(p.dp!=null?p.dp:'-')+'</td><td>'+p.bugs+'</td><td>'+(p.bench?p.bench.total.toLocaleString():'-')+'</td><td>'+p.review.toFixed(1)+'</td><td>'+(p.rvN?'★'+userAvg(p).toFixed(1):'-')+'</td><td>'+yen(p.price)+'</td><td>'+p.mUnits.toLocaleString()+'台</td><td>'+Math.round(p.total).toLocaleString()+'人</td><td class="pm">'+(promoState(p)||'')+(p.ad?'':(promoState(p)?'<br>':'')+'<button data-act="admenu" data-id="'+p.id+'">広告を出す</button>')+'</td></tr>';
     });
     t+='</table></div>';
   }
@@ -1709,9 +1910,28 @@ function renderMarket(){
   const t=S.trend?CATS.find(c=>c.id===S.trend.cat).name:'特になし';
   let h='<h2>市場</h2>'+
    '<div class="res"><span>いま話題のもの</span><b>'+t+'</b></div>'+
-   '<p class="note" style="margin-top:6px">ブームはいつ来るか分かりません。話題の部品が3段階目以上だと売れ行きが増え、1段階目以下だと減ります。</p>'+
-   '<div class="res"><span>ライバル '+esc(S.rival.name)+'</span><b>性能 '+S.rival.q.toFixed(0)+'</b></div>'+
-   '<p class="note" style="margin-top:6px">ライバルの性能は毎月上がります。自社製品の性能が低いと売れ行きが落ちます。</p>'+
+   '<p class="note" style="margin-top:6px">ブームはいつ来るか分かりません。話題の部品が3段階目以上だと売れ行きが増え、1段階目以下だと減ります。</p>';
+  h+='<div class="sub2">世の中の動き</div>';
+  if(!(S.fx||[]).length)h+='<p class="empty">いま売れ行きや部品に影響している出来事はありません。</p>';
+  (S.fx||[]).forEach(f=>{h+='<div class="res"><span>'+esc(f.t)+'<small>'+fxText(f)+'</small></span><span>あと'+f.left+'ヶ月</span></div>'});
+  h+='<div class="sub2">市場シェア(先月の販売台数)</div>';
+  const sh=S.share;
+  if(!sh||!sh.tot)h+='<p class="empty">月末に集計されます。</p>';
+  else{
+    h+='<div class="res"><span>全体の順位</span><b>'+sh.rank+'位 / '+sh.all.length+'社 ・ '+(sh.share*100).toFixed(1)+'%</b></div>';
+    h+='<div class="tbl"><table><tr><th>会社</th>'+Object.keys(sh.rows).map(k=>'<th>'+TYPES[k].name+'</th>').join('')+'<th>全体</th></tr>';
+    sh.all.forEach(c=>{
+      h+='<tr'+(c.me?' class="me"':'')+'><td>'+esc(c.name)+'</td>'+Object.keys(sh.rows).map(k=>{const r=sh.rows[k],x=r.list.find(y=>y.name===c.name);return '<td>'+(x&&r.sum?(x.u/r.sum*100).toFixed(1)+'%':'-')+'</td>'}).join('')+'<td>'+(c.u/sh.tot*100).toFixed(1)+'%</td></tr>';
+    });
+    h+='</table></div><p class="note" style="margin-top:6px">市場全体: 先月 '+Math.round(sh.tot).toLocaleString()+'台</p>';
+  }
+  h+='<div class="sub2">ライバルの最新機種</div>';
+  (S.rivals||[]).forEach(r=>{
+    const D=rivalDef(r),ps=Object.keys(r.prod).filter(k=>rivalIn(r,k));
+    h+='<div class="res"><span>'+esc(D.name)+'<small>'+(ps.length?ps.map(k=>{const p=r.prod[k];return TYPES[k].name+'「'+esc(p.name)+'」性能 '+p.q.toFixed(0)+' ・ '+yen(p.price)+' ・ レビュー '+p.review.toFixed(1)}).join('<br>'):'まだ製品がありません')+'</small></span><span>ファン '+Math.round(r.fans).toLocaleString()+'人</span></div>';
+  });
+  h+='<p class="note" style="margin-top:6px">ライバルは1年前後ごとに新機種を出します。同じ種類でライバルより性能が低いと売れ行きが落ちます。</p>';
+  h+='<div class="sub2">会社の数字</div>'+
    '<div class="res"><span>毎月の生産能力</span><b>'+cap()+'台</b></div>'+
    '<div class="res"><span>毎月の固定費</span><b>'+fmt(fixedCost())+'</b></div>';
   if(S.last){
@@ -1799,7 +2019,7 @@ function renderOffice(){
 function targetName(t){return t&&t.length?t.map(id=>SEGS.find(s=>s.id===id).name).join('・'):'誰でも'}
 function benchHtml(p){
   if(!p.bench)return '';
-  const b=p.bench,rv=rivalBench(),win=b.total>=rv;
+  const b=p.bench,rv=rivalBench(p.type),win=b.total>=rv,rt=rivalTop(p.type);
   return '<div class="sub2">ベンチマーク</div><div class="kpis">'+
     '<div><small>総合</small><b>'+b.total.toLocaleString()+'</b></div>'+
     '<div><small>CPU</small><b>'+b.cpu.toLocaleString()+'</b></div>'+
@@ -1807,7 +2027,7 @@ function benchHtml(p){
     '<div><small>メモリ/ストレージ</small><b>'+b.mem.toLocaleString()+'</b></div>'+
     '<div><small>操作の快適さ</small><b>'+b.ux.toLocaleString()+'</b></div>'+
     '<div><small>電池持ち</small><b>'+b.bat+'時間</b></div></div>'+
-    '<p class="note" style="margin:6px 0 0">ライバル('+esc(S.rival.name)+')の最新機種: 総合 '+rv.toLocaleString()+' → <b class="'+(win?'pos':'neg')+'">'+(win?'勝っている':'負けている')+'</b></p>';
+    '<p class="note" style="margin:6px 0 0">ライバル('+(rt?esc(rt.name+'「'+rt.p.name+'」'):'-')+')の最新機種: 総合 '+rv.toLocaleString()+' → <b class="'+(win?'pos':'neg')+'">'+(win?'勝っている':'負けている')+'</b></p>';
 }
 function starStr(n){return '★'.repeat(n)+'☆'.repeat(5-n)}
 function renderRep(){
@@ -1994,6 +2214,20 @@ document.addEventListener('click',e=>{
       total:days,left:days,qp:0,dp:0,bp:0});
     addLog('「'+name+'」の開発を開始(開発費 '+fmt(cost)+')');
     S.n++;S.sel.touched=false;save();renderAll();toast('開発を始めました。再生で日が進みます');return;
+  }
+  if(a==='admenu'){const p=S.sales.find(x=>String(x.id)===b.dataset.id);if(p)showAdMenu(p);return}
+  if(a==='launchmenu'){const d=S.dev.find(x=>String(x.id)===b.dataset.id);if(d)showLaunchMenu(d);return}
+  if(a==='ad'){
+    const p=S.sales.find(x=>String(x.id)===b.dataset.id),A=ADS[+b.dataset.k];if(!p||p.ad||S.money<A.cost)return;
+    S.money-=A.cost;p.ad={k:+b.dataset.k,left:AD_DAYS};S.fans+=A.fans*(1+.3*S.fac.pr);
+    addLog('「'+p.name+'」の'+A.name+'を開始('+fmt(A.cost)+')');
+    document.getElementById('modal').classList.remove('on');save();renderLive();return;
+  }
+  if(a==='launch'){
+    const d=S.dev.find(x=>String(x.id)===b.dataset.id),L=LAUNCH[+b.dataset.k];if(!d||d.hype||S.money<L.cost)return;
+    S.money-=L.cost;d.hype=L.hype;S.fans+=L.fans*(1+.3*S.fac.pr);
+    addLog('「'+d.name+'」の'+L.name+'を開いた('+fmt(L.cost)+')');
+    document.getElementById('modal').classList.remove('on');save();renderLive();return;
   }
   if(a==='debug'){
     const d=S.dev.find(x=>String(x.id)===b.dataset.id);if(!d||d.bp<1)return;
