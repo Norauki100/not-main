@@ -2,6 +2,14 @@
 
 
 
+**リンク集**
+
+https://norauki100.github.io/main/norus-studio/norus-studio-1.html
+
+
+
+
+
 ##### リンク一覧
 
 **～遊ぶならおすすめゲーム/最近ちゃんとバイブコーディングしてる枠～**
@@ -34,6 +42,12 @@ https://norauki100.github.io/main/Alca-OS
 
 
 
+**Point-Create - 簡易3Dモデリングサイト**
+
+https://norauki100.github.io/not-main/point-create
+
+
+
 **～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～**
 
 
@@ -47,18 +61,6 @@ https://norauki100.github.io/main/Hakunan-Tetudo-old/train-stop-classic
 **空想の鉄道の時刻表を検索するだけ（誰得）**
 
 https://norauki100.github.io/not-main/kr-time.html
-
-
-
-**Point-Create - 簡易3Dモデリングサイト**
-
-https://norauki100.github.io/not-main/point-create
-
-
-
-**リンク集**
-
-https://norauki100.github.io/not-main/links.html
 
 
 
